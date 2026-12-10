@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.10
+- Resolved an issue with encrypt/decrypt using QRADAR_APP_UUID. Made changes to use app UUID from manifest.
+
 ## 2.0.9
 - Add override for `qpylib.REST` default timeout.
 

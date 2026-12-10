@@ -10,6 +10,7 @@ from qpylib import qpylib
 from qpylib.encryption.enginev2 import Enginev2
 from qpylib.encryption.enginev3 import Enginev3
 from qpylib.encryption.enginev4 import Enginev4
+from qpylib.encryption.enginev5 import Enginev5
 
 class EncryptionError(Exception):
     ''' All errors encountered by Encryption are reported via this class '''
@@ -29,7 +30,7 @@ class Encryption():
             functions, leaving only decryption-related code.
           - Update the engines dictionary below.
     '''
-    engines = {2: Enginev2, 3: Enginev3, 4: Enginev4}
+    engines = {2: Enginev2, 3: Enginev3, 4: Enginev4, 5: Enginev5}
     latest_engine_version = max(engines)
 
     def __init__(self, data):
@@ -67,7 +68,8 @@ class Encryption():
             Returns the encrypted value.
         '''
         self._reset_config_if_required()
-        engine = self.latest_engine_class()(self.config[self.name], self.app_uuid)
+        engine = self.latest_engine_class()(self.config[self.name],
+                                            self._key_material(Encryption.latest_engine_version))
 
         try:
             encrypted_secret = engine.encrypt(clear_text)
@@ -121,7 +123,18 @@ class Encryption():
         except KeyError:
             raise EncryptionError('Config for name {0} contains invalid engine version {1}'
                                   .format(self.name, engine_version))
-        return engine(self.config[self.name], self.app_uuid)
+        return engine(self.config[self.name], self._key_material(engine_version))
+
+    def _key_material(self, engine_version):
+        # Engines v2-v4 derive their key from QRADAR_APP_UUID, which changes with
+        # each app instance. Engine v5 onwards uses the manifest uuid, which is stable.
+        if engine_version < 5:
+            return self.app_uuid
+        try:
+            return str(qpylib.get_manifest_field_value('uuid'))
+        except (KeyError, OSError, ValueError) as error:
+            raise EncryptionError('Unable to read uuid from app manifest: {0}'
+                                  .format(type(error).__name__))
 
     def _reset_config_if_required(self):
         # Keep current config if it has an engine version that is the latest,
